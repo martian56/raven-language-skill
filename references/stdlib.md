@@ -1,4 +1,4 @@
-# Raven standard library (3.0)
+# Raven standard library (3.9)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -30,7 +30,7 @@ Path strings without touching the disk: `join`, `basename`, `dirname`,
 ## std.env
 
 `args() -> list[str]`, `arg_at(i)`, `arg_count()`, `get_env(name)`,
-`get_env_or(name, default)`, `has_env(name)`, `os_name()`, `arch()`,
+`get_env_or(name, default)`, `get(name) -> Option[str]`, `has_env(name)`, `os_name()`, `arch()`,
 `exit(code)`.
 
 ## std.process
@@ -42,12 +42,16 @@ Path strings without touching the disk: `join`, `basename`, `dirname`,
 
 `now() -> int` (seconds), `now_millis()`, `sleep_millis(ms)`,
 `from_timestamp(secs) -> DateTime`, `format_timestamp`, `parse_timestamp`,
-`weekday`; `Date`, `Time`, `DateTime` classes.
+`weekday`; `Date`, `Time`, `DateTime` classes. `DateTime.of(...)` panics on
+an out-of-range field; `DateTime.try_of(...)` returns a `Result`.
+`parse_timestamp` honors `%z` offsets and accepts a date with no time.
 
 ## std.json
 
 `parse(text) -> Result[JsonValue, Error]`, `stringify(value)`. With
 `@derive(ToJson, FromJson)` on a class, `x.to_json()` and `T.from_json(v)`.
+Lists, dicts (`str` or `int` keys), sets, tuples, `Option`, `Result`,
+`char`, `Uuid`, `Url`, `DateTime`, `Duration` and `Error` convert too.
 
 ## std.math
 
@@ -55,7 +59,8 @@ Path strings without touching the disk: `join`, `basename`, `dirname`,
 `asin`, `acos`, `atan`, `atan2`, `hypot`, `cbrt`, `floor`, `ceil`,
 `trunc`, `round`, `fabs`, `fmod`, `pi()`, `e()`, `tau()`, `min`, `max`,
 `clamp`, `abs`, `sign`, `gcd`, `lcm`, `pow_int`, `to_degrees`,
-`to_radians`, `is_nan`, `is_inf`. `sqrt`, `floor`, `ceil`, `trunc`, and
+`to_radians`, `is_nan`, `is_inf`, `is_finite`, `factorial`,
+`log_base(x, base)`, `isclose(a, b, rel_tol: ..., abs_tol: ...)`. `sqrt`, `floor`, `ceil`, `trunc`, and
 `fabs` compile to single instructions.
 
 ## std.random
@@ -75,7 +80,8 @@ Interpolation format specs (`"${x:.2}"`) cover most formatting.
 
 `compile(pattern) -> Result[Regex, Error]`, then `re.is_match(s)`,
 `re.find(s)`, `re.find_all(s)`, `re.replace_all(s, with)`, `re.captures(s)`,
-`re.split(s)`.
+`re.split(s)`, `re.find_span(s)` and `re.find_all_spans(s)` (byte offsets),
+`re.named_captures(s)`, `re.capture_names()`.
 
 ## std.encoding
 
@@ -96,14 +102,21 @@ ordering with `@derive(Ord)`.
 Lazy adapters over an `Iterator[T]`: `from_list(xs)`, then `map`, `filter`,
 `take`, `skip`, `enumerate`, and consumers `collect`, `sum`, `product`,
 `count`, `fold`, `find`, `any`, `all`, `min`, `max`, `last`, `nth`,
-`for_each`. List methods and comprehensions cover most uses.
+`for_each`, plus `zip`, `chain`, `take_while` and `flat_map`. List methods
+and comprehensions cover most uses.
+
+## std.list
+
+Free-function forms of the list methods: `index_of(xs, x) -> Option[int]`,
+`contains`, `first`, `last`, `concat`, `reverse`, `slice`.
 
 ## std.sync
 
 `channel() -> Channel[T]`, `channel_buffered(n)`, with `ch.send(x)`,
 `ch.recv()`; `select_recv`; `mutex()` with `lock()` and
-`unlock()`; `wait_group()`; `yield_now()`, `sleep_millis`. Start work with
-the `spawn { }` statement.
+`unlock()`; `wait_group()`; `yield_now()`, `sleep_millis`;
+`catch_panic(f) -> Option[str]` runs `f` and returns the panic message, if
+any. Start work with the `spawn { }` statement.
 
 ## std.net
 
@@ -115,15 +128,30 @@ and read/write timeouts. Also `dns_lookup`, `reachable`.
 
 Client: `get(url)`, `post(url, body)`, `put`, `patch`, `delete`, `head`,
 `request(...)`, `request_with_timeout`, each returning
-`Result[Response, Error]` with `status` and `body`. Server:
-`Server.new()`, `app.get("/path/:id", handler)`, `app.post(...)`,
-`app.listen("127.0.0.1:8080")`; a handler is
-`fun(req: Request) -> Response`, built with `Response.text(s)`,
+`Result[Response, Error]` with `status` and `body`.
+
+Server: `Server.new()`, routes with `app.get("/path/:id", handler)`,
+`app.post`, `app.put`, `app.patch`, `app.delete`, `app.all`, then listen:
+
+- `app.listen(8080)` binds `127.0.0.1:8080`
+- `app.listen_on("0.0.0.0", 8080)` takes a host
+- `app.listen_addr("127.0.0.1:8080")` takes an address string
+
+All three block while serving and return `Result[Listening, Error]`, so a
+failed bind is an error: `app.listen(8080)?` in `main`, or `match`. Port `0`
+picks a free port; `app.wait_listening()` from another goroutine reports it.
+`shutdown()` stops the server and `listen` returns.
+
+A handler is `fun(req: Request) -> Response`; `app.handle(f)` adapts one that
+returns `Result[Response, Error]`. Build responses with `Response.text(s)`,
 `Response.html(s)`, `Response.json(value)` (any `ToJson`),
-`Response.json_raw(s)`, `Response.not_found()`, `Response.with_body(code, s)`;
-`req.param("id")`, `req.query_value("q")`, `req.header(name)`,
-`req.json[T]()`. Also `app.put`, `app.delete`, `app.static(dir)`,
-`with_timeout(ms)`, `shutdown()`.
+`Response.json_raw(s)`, `Response.not_found()`, `Response.with_body(code, s)`.
+Read requests with `req.param("id")`, `req.query_value("q")`,
+`req.header(name)`, `req.json[T]()`, `req.form()`, `req.ip`. Routers group
+routes under a prefix with `app.mount(prefix, router)`; `app.use(mw)` adds
+middleware and `cors(origin)` is one. `app.static(dir)` serves files, HEAD
+and OPTIONS are answered, an unknown method gets 405, and a panicking handler
+answers 500 instead of stopping the server.
 
 ## std.tls
 

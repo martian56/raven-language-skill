@@ -3,14 +3,16 @@ name: raven-language-skill
 description: Reference and patterns for writing Raven programming language source (.rv files). Use this whenever the user is writing, editing, debugging, or reviewing Raven code, working in an rvpm project (rv.toml), discussing Raven syntax, importing from Raven's stdlib (std.io, std.string, std.fmt, std.collections, std.math, std.iter, std.fs, std.time, std.json, std.net, std.http, std.tls, std.ffi, std.sync, std.cmp, std.random, std.env, std.encoding, std.hash, std.path, std.process, std.regex, std.test), or running raven/rvpm commands. Raven 3 reads like Python with braces and compiles to native code (Cranelift backend, tracing GC), with classes, traits, generics, sum types, pattern matching, concurrency, a C FFI, and metaprogramming. This skill steers Claude away from the syntax traps (lowercase types, `let` is immutable, `case` arms, square-bracket generics, `from x import y`). Trigger even when the user just mentions a `.rv` file or rvpm. Do NOT trigger for the Raven compiler source itself (the `.rs` files) or unrelated languages.
 metadata:
   author: martian56
-  version: 3.0.1
+  version: 3.9.0
 ---
 
-# Raven Language (3.0)
+# Raven Language (3.9)
 
 Raven reads like Python with braces: blocks use `{ }`, statements end at a newline, and types are checked at compile time but mostly inferred. Source compiles ahead of time through Cranelift to a native binary, and a tracing garbage collector manages memory. This skill's main job is to keep the first version of your code compiling.
 
-> Raven 3 is not source compatible with Raven 2. Old material with `struct`, `const`, `Int`/`String`, `List<T>`, `&&`/`||`/`!`, `Point { x: 1 }`, `Ok(x) -> ...` match arms, `fun(x) { }` lambdas, or `import std/io { println }` is Raven 2, and the 3.0 compiler rejects each of those forms with an error naming the replacement.
+> Raven 3 is not source compatible with Raven 2. Old material with `struct`, `const`, `Int`/`String`, `List<T>`, `&&`/`||`/`!`, `Point { x: 1 }`, `Ok(x) -> ...` match arms, `fun(x) { }` lambdas, or `import std/io { println }` is Raven 2, and the 3.x compiler rejects each of those forms with an error naming the replacement.
+
+> Raven 3.9 changed numbers to follow Python: `/` always gives a `float` and integer floor division is `a div b`. Code written for 3.8 or earlier that divides ints with `/` no longer type checks. See pitfall 17.
 
 ## When to read what
 
@@ -40,6 +42,8 @@ The stdlib source lives in `stdlib/std/*.rv` in the Raven repo, written in Raven
 14. **`fun main()` is the entry point.** Define it; never call it.
 15. **A trait used as a type is a trait object:** `fun total(shapes: list[Shape])` takes any class implementing `Shape`, and a list literal of mixed classes converts automatically.
 16. **Strings:** `"hello ${name}"` interpolation, format specs `"${x:.2}"`, `"${s:>8}"`, `"${n:05}"`. `len(s)`, `s.split(",")`, `s.strip()`, `s.upper()`, `", ".join(parts)`, `"ab" * 3`. No import needed.
+17. **Numbers follow Python.** `7 / 2` is `3.5`: `/` always returns a `float`, so an `int` result needs `a div b` (floor division, `-7 div 2` is `-4`). `//` is a comment, never division. `%` takes the sign of the divisor (`-7 % 3` is `2`). An `int` mixed with a `float` is promoted to `float` (`1 + 0.5`, `3 == 3.0`). Integer `**` and `abs` panic on overflow, and `x.round()` rounds halves to even (`2.5.round()` is `2`). `int(x)` truncates a float; `x.to_int()` too.
+18. **Named arguments and defaults work on functions and methods,** `greet("bob", punct: "?")`. On a method they apply only when every method with that name, on any type, has the same parameters; a name shared with a stdlib method of a different shape (`get`, `pop`) must be called positionally.
 
 ## Anatomy of a Raven file
 
@@ -148,7 +152,7 @@ fun half(n: int) -> Result[int, str] {
     if n % 2 == 1 {
         return Err("${n} is odd")
     }
-    return Ok(n / 2)
+    return Ok(n div 2)
 }
 
 fun quarter(n: int) -> Result[int, str] {
@@ -270,7 +274,7 @@ rvpm run / rvpm build / rvpm test [NAME] / rvpm fmt
 ## Recommended workflow
 
 1. Write the code using the templates above.
-2. `raven check file.rv` (or `rvpm build`) and fix what the compiler reports; its errors name the 3.0 form when you write a Raven 2 one.
+2. `raven check file.rv` (or `rvpm build`) and fix what the compiler reports; its errors name the 3.x form when you write a Raven 2 one, and an `int` that came out `float` usually means a `/` that should be `div`.
 3. `raven fmt --write` to normalise layout.
 4. Add `*_test.rv` files with `test_*` functions and run `rvpm test`.
 

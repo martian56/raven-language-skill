@@ -1,4 +1,4 @@
-# rvpm and the `raven` CLI (3.0)
+# rvpm and the `raven` CLI (3.9)
 
 ## Project layout
 
@@ -40,16 +40,22 @@ saying so.
 | `rvpm new <name> [--lib]` / `rvpm init [--lib]` | scaffold a package |
 | `rvpm build` | compile `src/main.rv` to `target/raven-out/<name>`, or type check a library |
 | `rvpm run [args]` | build, then run |
-| `rvpm test [NAME]` | run `fun test_*()` in `*_test.rv`; with `NAME`, only tests whose name contains it |
+| `rvpm test [NAME] [--timeout secs] [--nocapture]` | run `fun test_*()` in `*_test.rv`; with `NAME`, only tests whose name contains it |
 | `rvpm fmt [paths] [--check]` | format sources in place |
 | `rvpm add github.com/user/repo@v1.2.0` | add a dependency and lock it |
+| `rvpm remove github.com/user/repo` | drop a dependency and prune `rv.lock` |
 | `rvpm install` / `rvpm update [pkg]` | fill the cache from `rv.lock` / re-resolve |
 | `rvpm doc` | Markdown API docs into `target/doc` |
 | `rvpm dist` | package the app (tar, zip, deb, rpm, msi) |
 | `rvpm fetch`, `rvpm lock`, `rvpm cache dir/list/clean`, `rvpm workspace` | plumbing |
 
 Each test runs in its own process, so one failing assertion does not stop
-the others.
+the others. A test is stopped after 60 seconds by default, and a failing
+test's output is shown.
+
+`rv.lock` pins every dependency to a commit. `install`, `build`, `run`,
+`test` and `lock` take `--locked` to fail instead of changing it, which is
+what CI wants.
 
 ## raven commands
 
