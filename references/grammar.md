@@ -1,4 +1,4 @@
-# Raven grammar notes (3.0)
+# Raven grammar notes (3.9)
 
 Read this when something parses surprisingly. The full reference is
 `docs/guide/language-reference.md` in the Raven repo.
@@ -7,7 +7,7 @@ Read this when something parses surprisingly. The full reference is
 
 - Keywords: `let var fun return if else while for in loop break continue
   match case class enum trait impl import from as pub extern defer spawn
-  and or not true false self Self macro dyn`. `assert` is a statement only
+  and or not div true false self Self macro dyn`. `assert` is a statement only
   at the start of a statement, so it still works as a variable name.
 - Identifiers: letters, digits, `_`; snake_case for values, PascalCase for
   types. A class name may start with `_`.
@@ -31,7 +31,7 @@ Read this when something parses surprisingly. The full reference is
 7. `<<  >>`
 8. `..  ..=`
 9. `+  -`
-10. `*  /  %`
+10. `*  /  div  %` (`/` gives a float, `div` floors; `//` starts a comment)
 11. unary `-`
 12. `**` (right associative; `-x ** 2` is `-(x ** 2)`)
 13. `as`
