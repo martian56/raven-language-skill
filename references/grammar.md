@@ -1,4 +1,4 @@
-# Raven grammar notes (3.9)
+# Raven grammar notes (3.11)
 
 Read this when something parses surprisingly. The full reference is
 `docs/guide/language-reference.md` in the Raven repo.
@@ -68,12 +68,13 @@ macro name { ($x:expr) => { ... } }
 
 ```text
 if c { } else if d { } else { }
-while c { }       loop { }       for x in xs { }       for (k, v) in d { }
+while c { }       loop { }       for x in xs { }       for k, v in d.items() { }
 break / continue / return expr
 match v { case P { } case Q if guard { } case _ { } }
 if let Some(x) = opt { }          while let Some(x) = next() { }
 let Some(x) = opt else { return }
-let (a, b) = pair                 (a, b) = (b, a)
+let (a, b) = pair                 a, b = b, a            let first, *rest = xs
+x = y = 0                         if 0 < x < 10 { }      if (n := next()) > 0 { }
 x op= v                           for + - * / % & | ^ << >>
 defer expr                        runs when the function returns
 spawn { }                         goroutine

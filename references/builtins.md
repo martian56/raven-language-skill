@@ -1,4 +1,4 @@
-# Raven built-ins and core methods (3.9)
+# Raven built-ins and core methods (3.11)
 
 Everything on this page is in scope with no import.
 
@@ -7,14 +7,18 @@ Everything on this page is in scope with no import.
 | Call | Meaning |
 |------|---------|
 | `print(a, b, ...)` | print values separated by spaces, then a newline |
-| `len(x)` | length of a `str` (bytes), list, dict, or set |
+| `len(x)` | length of a `str` (characters), list, dict, or set |
 | `range(n)`, `range(a, b)`, `range(a, b, step)` | the ints `0..n`, `a..b`, stepped |
-| `sum(xs)`, `min(xs)`, `max(xs)` | over a list (`min`/`max` panic on an empty list) |
-| `sorted(xs)`, `sorted(xs, reverse: true)`, `reversed(xs)` | new lists |
+| `sum(xs)`, `sum(xs, start)`, `min(xs)`, `max(xs)` | over a list (`min`/`max` panic on an empty list); `min(a, b, c)` and `key:` work too |
+| `sorted(xs)`, `sorted(xs, key: f, reverse: true)`, `reversed(xs)` | new lists |
 | `list(x)` | a copy of a list, or a string's characters |
-| `enumerate(xs)`, `zip(a, b)` | lists of `(index, item)` and `(a, b)` tuples |
+| `enumerate(xs)`, `enumerate(xs, start)`, `zip(a, b)` | lists of `(index, item)` and `(a, b)` tuples |
 | `str(x)`, `int(x)`, `float(x)` | conversions; `int("42")` parses and panics on bad input |
-| `abs(x)`, `round(x)` | numbers; int `abs` panics on overflow, `round` sends halves to the even neighbor |
+| `abs(x)`, `round(x)`, `round(x, n)` | numbers; int `abs` panics on overflow, `round` sends halves to the even neighbor |
+| `any(xs)`, `all(xs)`, `map(f, xs)`, `filter(f, xs)` | as in Python, returning lists |
+| `ord(c)`, `chr(n)`, `divmod(a, b)`, `pow(a, b)` | codepoints and integer helpers |
+| `bool(x)`, `hash(x)`, `repr(x)`, `input(prompt)` | conversions, hashing, debug text, a line from stdin |
+| `dict(...)`, `set(xs)` | build a dict or a set |
 | `panic(msg)` | stop the program with a message |
 | `assert cond` / `assert cond, msg` | statement; fails with the condition's text or `msg` |
 | `set()` | an empty set |
@@ -42,11 +46,14 @@ their shortest form (`0.1`, `5.0`, `1e+300`).
 
 - `x in xs`, `x not in xs` for lists, sets, dict keys, and substrings.
 - `xs[i]`, `xs[-1]`, `xs[a..b]`, `xs[a..]`, `xs[..b]`, `xs[a..=b]`; negative
-  bounds count from the end. Slicing works on `str` by byte offset.
+  bounds count from the end. Stepped slices use Python's form: `xs[::2]`,
+  `xs[::-1]`, `xs[a:b:k]`. `xs[a..b] = ys` replaces a range. Indexing and
+  slicing a `str` count characters.
 - `d[k]` reads (panics when missing), `d[k] = v`, `d[k] += 1`.
 - `list + list`, `list * n`, `str + str`, `str * n`.
-- `for x in xs`, `for (k, v) in d`, `for c in s` (characters), `for i in 0..n`,
-  `for i in (0..n).step(2)`.
+- `for x in xs`, `for k in d` (keys), `for k, v in d.items()`, `for c in s`
+  (characters), `for i, x in enumerate(xs)`, `for i in 0..n`,
+  `for i in (0..n).step(2)`. `for` and `while` take an `else` block.
 
 ## list[T] methods
 
@@ -66,6 +73,13 @@ repeats), `flat_map(f)`,
 
 ## str methods
 
+Lengths, indexes and offsets count characters: `len("héllo")` is `5`,
+`"héllo"[1]` is `"é"`. ASCII strings index in constant time; for other text
+`s[i]` walks from the start, so iterate with `for c in s` rather than over
+indexes. The `byte_*` methods work on UTF-8 bytes, for protocols and file
+formats: `byte_len()`, `byte_at(i)` (an `int`), `byte_slice(a, b)`,
+`byte_index_of(p)`, `byte_last_index_of(p)`, `byte_find(p)`.
+
 `len()`, `is_empty()`, `split(sep)`, `split_whitespace()`, `lines()`,
 `strip()`, `trim_start()`, `trim_end()`, `upper()`, `lower()`,
 `replace(a, b)`, `startswith(p)`, `endswith(p)`, `contains(p)`,
@@ -74,18 +88,20 @@ repeats), `flat_map(f)`,
 `parse_int()`, `parse_float()` (both `Option`), `is_blank()`, `iter()`
 (characters), `find(p)` and `rfind(p)` (`Option[int]`), `partition(sep)` and
 `rpartition(sep)` (a `(before, sep, after)` tuple), `splitn(sep, n)`,
-`rsplit(sep, n)`, `strip_prefix(p)` and `strip_suffix(p)` (`Option`),
+`rsplit(sep, maxsplit)` (Python's maxsplit: `"a.b.c".rsplit(".", 1)` is
+`["a.b", "c"]`), `splitlines()`, `zfill(n)`, `center(w)`, `strip(chars)`, `strip_prefix(p)` and `strip_suffix(p)` (`Option`),
 `remove_prefix(p)`, `remove_suffix(p)`, `capitalize()`, `title()`,
 `char_count()`, `is_digit()`, `is_alpha()`, `is_alnum()`, `is_ascii()`.
 
 ## dict[K, V] and set[T] methods
 
-dict: `len`, `is_empty`, `get(k)` (`Option`), `get_or(k, default)`,
+dict: `len`, `is_empty`, `get(k)` (`Option`), `get(k, default)`, `get_or(k, default)`,
 `set(k, v)`, `contains(k)`, `remove(k)`, `pop(k)` (`Option`, removes),
 `get_or_insert(k, default)`, `keys()`, `values()`, `items()`
 (`(k, v)` tuples), `clear()`. set: `len`, `is_empty`, `add(x)`,
 `contains(x)`, `remove(x)`, `to_list()`, `union(o)`, `intersection(o)`,
-`difference(o)`, `is_subset(o)`. Iteration follows insertion order. Keys and elements
+`difference(o)`, `is_subset(o)`. Iterating a dict visits its keys; `items()` gives the pairs. Sets and dicts
+take `|`, `&`, `-` and `^`. Iteration follows insertion order. Keys and elements
 must implement `Eq` and `Hash` (`int`, `bool`, `str`, tuples of those, and
 any plain class).
 
