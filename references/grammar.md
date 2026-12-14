@@ -1,4 +1,4 @@
-# Raven grammar notes (3.11)
+# Raven grammar notes (3.12)
 
 Read this when something parses surprisingly. The full reference is
 `docs/guide/language-reference.md` in the Raven repo.
@@ -9,8 +9,11 @@ Read this when something parses surprisingly. The full reference is
   match case class enum trait impl import from as pub extern defer spawn
   and or not div true false self Self macro dyn`. `assert` is a statement only
   at the start of a statement, so it still works as a variable name.
+  `yield`, `with`, `try`, `except`, `finally`, and `raise` work the same
+  way, so a method may still be called `with`.
 - Identifiers: letters, digits, `_`; snake_case for values, PascalCase for
-  types. A class name may start with `_`.
+  types. A name, field, or method that starts with one `_` is private to
+  its module.
 - Literals: `42`, `0xff`, `0b1010`, `0o17`, `1_000_000`, `3.14`, `'c'`,
   `"text"`, `"""raw, keeps newlines"""`, `c"C string"` (FFI), `true`, `()`.
 - Strings: escapes `\n \t \\ \" \u{1F600}`; `${expr}` interpolates and may
@@ -45,10 +48,21 @@ let name: T = expr                    when expr is a literal expression)
 var name = expr                     reassignable
 fun name[T: Bound](a: T, b: int = 3) -> R { ... }
 fun name(x: int) -> int = x * x     one-expression body
+fun f(*xs: int, k: int = 0, **kw: str)  varargs; k is keyword-only; kwargs
+f(*xs, **d)                         spread a list and a dict
+fun outer() { fun inner() { } }     nested function; sees outer's locals
 class Name[T]: TraitA, TraitB {
     field: T = default
     fun method(self) -> R { ... }   method; no self means static: Name.f()
+    fun abstract_one(self) -> R     no body: abstract, class cannot be built
+    fun init(self) { ... }          runs after every construction
+    get prop(self) -> T = ...       property read (also @property)
+    set prop(self, v: T) { ... }    property write (also @prop.setter)
+    LIMIT = 10                      class constant, read as Name.LIMIT
 }
+class Sub: Base, Trait { ... }      one base class first, then traits;
+                                    super().method(...) calls the base
+trait Child: Parent { ... }         supertrait
 enum Name { Unit, Tuple(int, str), Named(x: float) }
 trait Name { fun req(self) -> R  fun default(self) -> R { ... } }
 impl Trait for Type { ... }         for a type declared elsewhere
@@ -57,7 +71,8 @@ from std.json import parse, stringify as dump
 import std.fs                       then fs.read(...)
 from "./models" import User         local file models.rv
 from "github.com/user/repo" import Thing
-pub fun / pub class                 accepted; every top-level item is importable
+pub fun / pub class                 no effect, warns; every name without a
+                                    leading `_` is importable
 extern "C" { fun puts(s: CStr) -> CInt }
 @derive(Ord, ToJson, FromJson)      before a class or enum
 @repr(C)                            C memory layout for FFI
@@ -78,6 +93,11 @@ x = y = 0                         if 0 < x < 10 { }      if (n := next()) > 0 { 
 x op= v                           for + - * / % & | ^ << >>
 defer expr                        runs when the function returns
 spawn { }                         goroutine
+with value as name { }            value.enter(), then value.exit(failed) on
+                                    every way out (class implements Resource)
+try { } except "kind" as e { } except e { } finally { }
+raise err                         in a try: jump to except; else return Err(err)
+yield x / yield from xs           makes the function a generator (Iterator[T])
 assert cond, "message"
 ```
 
@@ -95,10 +115,12 @@ checked for exhaustiveness, including through nested patterns.
 - Construction: `Point(1.0, 2.0)`, `Point(x: 1.0)`, `Point(..p, y: 0.0)`.
 - Lambdas: `x => x + 1`, `(a, b) => a + b`, `(x: int) -> int => x * 2`,
   `() => { ... }`. A lambda's parameter types come from the expected
-  function type or from later calls.
+  function type or from later calls. A lambda shares the `var`s it
+  captures with the enclosing function; `spawn` takes a copy.
 - Collections: `[a, b]`, `{k: v}`, `{a, b}`, `{a}` (set), `{}` (dict),
   `set()`, `(a, b)` tuple, `()` unit; comprehensions
-  `[e for x in xs if c]`, `{e for ...}`, `{k: v for ...}`.
+  `[e for x in xs if c]`, `{e for ...}`, `{k: v for ...}`, with any number
+  of `for` and `if` clauses; `sum(x for x in xs)` runs without a list.
 - Indexing and slicing: `xs[i]`, `xs[-1]`, `xs[a..b]`, `xs[a..]`, `xs[..b]`,
   `xs[a..=b]`, `d[k]`.
 - `t.0` reads a tuple item; `?` propagates `Err`/`None` (in `main` it stops
@@ -113,7 +135,8 @@ object, also spelled `dyn Trait`), and C types for FFI (`CInt`, `CLong`,
 `CDouble`, `CStr`, `CPtr[T]`, ...). There are no implicit conversions;
 use `as` or `int()`/`float()`/`str()`.
 
-## Not in 3.0
+## Not in 3.12
 
 Sized integers (`i32`, `u8`) and overflow checks, `from x import *`,
-inheritance between classes, value (inline) classes, exceptions.
+multiple inheritance, value (inline) classes, unwinding exceptions (`try`
+is sugar over `Result`).

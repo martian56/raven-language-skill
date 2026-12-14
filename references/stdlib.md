@@ -1,4 +1,4 @@
-# Raven standard library (3.11)
+# Raven standard library (3.12)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -128,7 +128,9 @@ Free-function forms of the list methods: `index_of(xs, x) -> Option[int]`,
 `catch_panic(f) -> Option[str]` runs `f` and returns the panic message, if
 any. Channels can be closed and iterated with `for x in ch`, tasks return
 values, and there are worker pools, typed `select` and cancellation
-contexts. Start work with the `spawn { }` statement.
+contexts. Start work with the `spawn { }` statement. `Mutex` and
+`Semaphore` implement `Resource`, so `with lock { ... }` holds the lock for
+the block.
 
 ## std.net
 
