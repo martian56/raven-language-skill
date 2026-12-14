@@ -1,4 +1,4 @@
-# rvpm and the `raven` CLI (3.11)
+# rvpm and the `raven` CLI (3.12)
 
 ## Project layout
 

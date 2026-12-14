@@ -3,10 +3,10 @@ name: raven-language-skill
 description: Reference and patterns for writing Raven programming language source (.rv files). Use this whenever the user is writing, editing, debugging, or reviewing Raven code, working in an rvpm project (rv.toml), discussing Raven syntax, importing from Raven's stdlib (std.io, std.string, std.fmt, std.collections, std.math, std.iter, std.fs, std.time, std.json, std.net, std.http, std.tls, std.ffi, std.sync, std.cmp, std.random, std.env, std.encoding, std.hash, std.path, std.process, std.regex, std.itertools, std.functools, std.test), or running raven/rvpm commands. Raven 3 reads like Python with braces and compiles to native code (Cranelift backend, tracing GC), with classes, traits, generics, sum types, pattern matching, concurrency, a C FFI, and metaprogramming. This skill steers Claude away from the syntax traps (lowercase types, `let` is immutable, `case` arms, square-bracket generics, `from x import y`). Trigger even when the user just mentions a `.rv` file or rvpm. Do NOT trigger for the Raven compiler source itself (the `.rs` files) or unrelated languages.
 metadata:
   author: martian56
-  version: 3.11.0
+  version: 3.12.0
 ---
 
-# Raven Language (3.11)
+# Raven Language (3.12)
 
 Raven reads like Python with braces: blocks use `{ }`, statements end at a newline, and types are checked at compile time but mostly inferred. Source compiles ahead of time through Cranelift to a native binary, and a tracing garbage collector manages memory. This skill's main job is to keep the first version of your code compiling.
 
@@ -15,6 +15,8 @@ Raven reads like Python with braces: blocks use `{ }`, statements end at a newli
 > Raven 3.9 changed numbers to follow Python: `/` always gives a `float` and integer floor division is `a div b`. Code written for 3.8 or earlier that divides ints with `/` no longer type checks. See pitfall 17.
 
 > Raven 3.11 moved closer to Python again. `for k in d` visits a dict's keys and `for k, v in d.items()` its pairs (the old `for (k, v) in d` is an error). Strings count characters: `len(s)`, `s[i]`, slices, `find`, `index_of` and `reverse`; the `byte_*` methods work on UTF-8 bytes. `JsonValue` has an `Int` variant next to `Number`, and `s.rsplit(sep, n)` takes Python's maxsplit. See pitfalls 11, 16 and 19.
+
+> Raven 3.12 adds class inheritance with `super()`, properties, `*args` and `**kwargs`, nested functions, generators (`yield`), `with`, and `try`/`except`. Two changes break old code: a name that starts with one `_` is private to its module (importing `_helper` or reading `obj._field` from another file is an error, and `pub` now only warns), and a lambda shares a `var` it captures, so a later assignment is visible inside it. See pitfalls 8 and 9.
 
 ## When to read what
 
@@ -33,13 +35,13 @@ The stdlib source lives in `stdlib/std/*.rv` in the Raven repo, written in Raven
 3. **Generics use square brackets:** `fun first[T](xs: list[T]) -> Option[T]`, bounds inline `[T: Eq + Hash]`, `class Box[T] { value: T }`.
 4. **`and`, `or`, `not`.** `&&`, `||`, `!` are errors.
 5. **No semicolons needed.** A newline ends a statement.
-6. **Classes, not structs:** `class Point { x: float = 0.0  fun len(self) -> float { ... } }` holds fields, defaults, and methods together. Build values with call syntax: `Point(1.0, 2.0)`, `Point(x: 1.0)`, `Point(..p, y: 5.0)`. Every class value is a reference.
+6. **Classes, not structs:** `class Point { x: float = 0.0  fun len(self) -> float { ... } }` holds fields, defaults, and methods together. Build values with call syntax: `Point(1.0, 2.0)`, `Point(x: 1.0)`, `Point(..p, y: 5.0)`. Every class value is a reference. `class Dog: Animal { }` inherits one base class (base fields come first in the constructor), overrides methods, and calls the base version with `super().name(...)`; traits follow the base after the colon. `fun init(self)` runs after construction, and `get name(self)` / `set name(self, v)` declare properties.
 7. **`match` uses `case` blocks:** `match s { case Shape.Circle(r) { ... } case _ { ... } }`. Patterns nest (`case Some(Ok(0))`), take guards (`case n if n > 0`), and are checked for exhaustiveness. Enum values are built qualified: `Shape.Circle(2.0)`.
-8. **Lambdas are `=>`:** `x => x * 2`, `(a, b) => a + b`, `() => { ... }`. Parameter types are inferred from the call site or from how the lambda is used.
-9. **Imports are Python style:** `import std.fs`, `from std.json import parse, stringify`, `from "./models" import User`, `from "github.com/user/repo" import Thing`. Every top-level item is importable; `pub` is accepted but not required.
+8. **Lambdas are `=>`:** `x => x * 2`, `(a, b) => a + b`, `() => { ... }`. Parameter types are inferred from the call site or from how the lambda is used. A lambda shares the `var`s it captures, as in Python: `var k = 2; let f = () => k; k = 100` makes `f()` return `100`. Copy into a `let` first to keep the old value, for example when building lambdas in a loop. `spawn` still copies.
+9. **Imports are Python style:** `import std.fs`, `from std.json import parse, stringify`, `from "./models" import User`, `from "github.com/user/repo" import Thing`. Every top-level item is importable except names that start with one `_`: those (and `_field`, `_method`) are private to their module, tests included, so give anything another file uses a public name. `pub` has no effect and warns; leave it out.
 10. **Python builtins work with no import:** `print(a, b)`, `len`, `range`, `sum`, `min`, `max`, `sorted`, `reversed`, `enumerate`, `zip`, `abs`, `round`, `str`, `int`, `float`, `any`, `all`, `map`, `filter`, `ord`, `chr`, `divmod`, `input`. `x in xs`, `xs[-1]`, slices `xs[1..3]`, `xs[2..]`, `xs[..2]`, stepped `xs[::-1]`. Tuple assignment `a, b = b, a` and chained comparisons `0 < x < 10` work.
 11. **Collections:** `[1, 2]` list, `{"a": 1}` dict, `{1, 2}` and `{x}` sets, `{}` empty dict, `set()` empty set. Comprehensions: `[x * 2 for x in xs if x > 0]`, `{k: v for ...}`. `d[k]`, `d[k] = v`. `for k in d` visits the keys; use `for k, v in d.items()` for pairs.
-12. **No `null`.** Absence is `Option[T]` (`Some(x)` / `None`); fallible results are `Result[T, E]` (`Ok` / `Err`) with `?`. A failing `?` inside `main` stops the program with the error's message.
+12. **No `null`.** Absence is `Option[T]` (`Some(x)` / `None`); fallible results are `Result[T, E]` (`Ok` / `Err`) with `?`. A failing `?` inside `main` stops the program with the error's message. `try { ... } except "io" as e { ... } except e { ... } finally { ... }` catches a failing `?` or `raise e` inside the block; it is sugar over `Result`, not exceptions, and `raise e` outside a `try` is `return Err(e)`.
 13. **`if` / `match` are statements; for a value use `a if cond else b`.** `elif` works as `else if`, and `x ** y` is power. Functions return with `return`, or use a one-line body `fun sq(x: int) -> int = x * x`.
 14. **`fun main()` is the entry point.** Define it; never call it. A single-file script may instead hold top-level statements.
 15. **A trait used as a type is a trait object:** `fun total(shapes: list[Shape])` takes any class implementing `Shape`, and a list literal of mixed classes converts automatically.
@@ -195,6 +197,94 @@ fun all_text[T: Describe](items: list[T]) -> list[str] = [i.describe() for i in 
 
 fun main() {
     print(largest([3, 9, 2]), all_text([Dog("rex")]))
+}
+```
+
+### Inheritance and properties
+
+```rust
+class Animal {
+    name: str
+
+    fun speak(self) -> str = "..."
+    fun describe(self) -> str = "${self.name} says ${self.speak()}"
+}
+
+class Dog: Animal {
+    breed: str
+
+    fun speak(self) -> str = "woof"
+    fun describe(self) -> str = super().describe() + " (${self.breed})"
+}
+
+class Temp {
+    _c: float = 0.0
+
+    get celsius(self) -> float = self._c
+
+    set celsius(self, v: float) {
+        self._c = -273.15 if v < -273.15 else v
+    }
+}
+
+fun main() {
+    let pets: list[Animal] = [Dog("rex", "lab"), Animal("cat")]
+    for p in pets {
+        print(p.describe())
+    }
+    let t = Temp()
+    t.celsius = 100.0
+    print(t.celsius, isinstance(pets[0], Dog))
+}
+```
+
+### Generators, with, try
+
+```rust
+fun evens(n: int) -> Iterator[int] {
+    for i in range(n) {
+        if i % 2 == 0 {
+            yield i
+        }
+    }
+}
+
+class Span: Resource {
+    name: str
+
+    fun enter(self) {
+        print("start " + self.name)
+    }
+
+    fun exit(self, failed: bool) {
+        print("end " + self.name)
+    }
+}
+
+fun parse_port(text: str) -> Result[int, Error] {
+    let n = text.parse_int().ok_or(error_kind("parse", "not a number: ${text}"))?
+    if n < 1 or n > 65535 {
+        raise error_kind("range", "out of range: ${n}")
+    }
+    return Ok(n)
+}
+
+fun total(*nums: int) -> int = sum(nums)
+
+fun main() {
+    print(list(evens(7)), sum(x * x for x in evens(5)), total(1, 2, 3))
+    with Span("work") as s {
+        print("inside " + s.name)
+    }
+    var msg = ""
+    try {
+        msg = "port ${parse_port("99999")?}"
+    } except "parse" as e {
+        msg = "bad input: " + e.message
+    } except e {
+        msg = "rejected: " + e.message
+    }
+    print(msg)
 }
 ```
 
