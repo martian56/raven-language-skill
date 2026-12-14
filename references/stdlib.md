@@ -1,4 +1,4 @@
-# Raven standard library (3.9)
+# Raven standard library (3.11)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -48,7 +48,10 @@ an out-of-range field; `DateTime.try_of(...)` returns a `Result`.
 
 ## std.json
 
-`parse(text) -> Result[JsonValue, Error]`, `stringify(value)`. With
+`parse(text) -> Result[JsonValue, Error]`, `stringify(value)`. A parsed
+integer is `JsonValue.Int(i)` and a fractional number `JsonValue.Number(f)`,
+so a `match` on numbers needs both arms (or read with `as_int()` /
+`as_number()`); an integer too large for `int` is a parse error. With
 `@derive(ToJson, FromJson)` on a class, `x.to_json()` and `T.from_json(v)`.
 Lists, dicts (`str` or `int` keys), sets, tuples, `Option`, `Result`,
 `char`, `Uuid`, `Url`, `DateTime`, `Duration` and `Error` convert too.
@@ -80,7 +83,7 @@ Interpolation format specs (`"${x:.2}"`) cover most formatting.
 
 `compile(pattern) -> Result[Regex, Error]`, then `re.is_match(s)`,
 `re.find(s)`, `re.find_all(s)`, `re.replace_all(s, with)`, `re.captures(s)`,
-`re.split(s)`, `re.find_span(s)` and `re.find_all_spans(s)` (byte offsets),
+`re.split(s)`, `re.find_span(s)` and `re.find_all_spans(s)` (character offsets),
 `re.named_captures(s)`, `re.capture_names()`.
 
 ## std.encoding
@@ -105,6 +108,13 @@ Lazy adapters over an `Iterator[T]`: `from_list(xs)`, then `map`, `filter`,
 `for_each`, plus `zip`, `chain`, `take_while` and `flat_map`. List methods
 and comprehensions cover most uses.
 
+## std.itertools and std.functools
+
+itertools: `chain`, `chain_all`, `product`, `product_repeat`,
+`permutations`, `combinations`, `combinations_with_replacement`,
+`accumulate`, `groupby`, `count`, all over lists. functools: `reduce`,
+`reduce_from`, `partial`, `memoize`.
+
 ## std.list
 
 Free-function forms of the list methods: `index_of(xs, x) -> Option[int]`,
@@ -116,7 +126,9 @@ Free-function forms of the list methods: `index_of(xs, x) -> Option[int]`,
 `ch.recv()`; `select_recv`; `mutex()` with `lock()` and
 `unlock()`; `wait_group()`; `yield_now()`, `sleep_millis`;
 `catch_panic(f) -> Option[str]` runs `f` and returns the panic message, if
-any. Start work with the `spawn { }` statement.
+any. Channels can be closed and iterated with `for x in ch`, tasks return
+values, and there are worker pools, typed `select` and cancellation
+contexts. Start work with the `spawn { }` statement.
 
 ## std.net
 
