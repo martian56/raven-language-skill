@@ -1,12 +1,12 @@
 ---
 name: raven-language-skill
-description: Reference and patterns for writing Raven programming language source (.rv files). Use this whenever the user is writing, editing, debugging, or reviewing Raven code, working in an rvpm project (rv.toml), discussing Raven syntax, importing from Raven's stdlib (std.io, std.string, std.fmt, std.collections, std.math, std.iter, std.fs, std.time, std.json, std.net, std.http, std.tls, std.ffi, std.sync, std.cmp, std.random, std.env, std.encoding, std.hash, std.path, std.process, std.regex, std.itertools, std.functools, std.test), or running raven/rvpm commands. Raven 3 reads like Python with braces and compiles to native code (Cranelift backend, tracing GC), with classes, traits, generics, sum types, pattern matching, concurrency, a C FFI, and metaprogramming. This skill steers Claude away from the syntax traps (lowercase types, `let` is immutable, `case` arms, square-bracket generics, `from x import y`). Trigger even when the user just mentions a `.rv` file or rvpm. Do NOT trigger for the Raven compiler source itself (the `.rs` files) or unrelated languages.
+description: Reference and patterns for writing Raven programming language source (.rv files). Use this whenever the user is writing, editing, debugging, or reviewing Raven code, working in an rvpm project (rv.toml), discussing Raven syntax, importing from Raven's stdlib (std.io, std.string, std.fmt, std.collections, std.math, std.iter, std.fs, std.time, std.json, std.net, std.http, std.tls, std.ffi, std.sync, std.cmp, std.random, std.env, std.encoding, std.hash, std.crypto, std.secrets, std.path, std.glob, std.shutil, std.tempfile, std.process, std.regex, std.itertools, std.functools, std.csv, std.toml, std.ini, std.cli, std.log, std.textwrap, std.html, std.test), or running raven/rvpm commands. Raven 3 reads like Python with braces and compiles to native code (Cranelift backend, tracing GC), with classes, traits, generics, sum types, pattern matching, concurrency, a C FFI, and metaprogramming. This skill steers Claude away from the syntax traps (lowercase types, `let` is immutable, `case` arms, square-bracket generics, `from x import y`). Trigger even when the user just mentions a `.rv` file or rvpm. Do NOT trigger for the Raven compiler source itself (the `.rs` files) or unrelated languages.
 metadata:
   author: martian56
-  version: 3.12.0
+  version: 3.13.0
 ---
 
-# Raven Language (3.12)
+# Raven Language (3.13)
 
 Raven reads like Python with braces: blocks use `{ }`, statements end at a newline, and types are checked at compile time but mostly inferred. Source compiles ahead of time through Cranelift to a native binary, and a tracing garbage collector manages memory. This skill's main job is to keep the first version of your code compiling.
 
@@ -17,6 +17,8 @@ Raven reads like Python with braces: blocks use `{ }`, statements end at a newli
 > Raven 3.11 moved closer to Python again. `for k in d` visits a dict's keys and `for k, v in d.items()` its pairs (the old `for (k, v) in d` is an error). Strings count characters: `len(s)`, `s[i]`, slices, `find`, `index_of` and `reverse`; the `byte_*` methods work on UTF-8 bytes. `JsonValue` has an `Int` variant next to `Number`, and `s.rsplit(sep, n)` takes Python's maxsplit. See pitfalls 11, 16 and 19.
 
 > Raven 3.12 adds class inheritance with `super()`, properties, `*args` and `**kwargs`, nested functions, generators (`yield`), `with`, and `try`/`except`. Two changes break old code: a name that starts with one `_` is private to its module (importing `_helper` or reading `obj._field` from another file is an error, and `pub` now only warns), and a lambda shares a `var` it captures, so a later assignment is visible inside it. See pitfalls 8 and 9.
+
+> Raven 3.13 grows the stdlib toward Python's: `std.csv`, `std.toml`, `std.ini`, `std.cli` (argparse), handlers for `std.log`, `Counter` and `DefaultDict`, pathlib's `Path` methods, `std.glob`, `std.shutil`, `std.tempfile`, `process.Command`, and `StringIO` / `BufReader` in `std.io`. Classes nest (`Outer.Inner`), and `.map`, `.filter`, `.to_list` and the other iterator methods work on every iterator, generators included. Three changes break old code: a `File`'s `write` returns `Result[int, Error]` (bytes written), so match `Ok(_)` rather than `Ok(true)`; the `_` privacy rule holds in every module, libraries and tests included; and one type cannot apply the same generic trait twice (`Parent[bool] + Parent[int]`). In 3.13.0, `std.csv` cannot be imported in a program that also imports `std.fs` or `std.io`, since its `Reader` class clashes with `io.Reader` (martian56/raven#1244).
 
 ## When to read what
 

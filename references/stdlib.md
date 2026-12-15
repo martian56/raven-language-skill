@@ -1,4 +1,4 @@
-# Raven standard library (3.12)
+# Raven standard library (3.13)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -12,6 +12,10 @@ The stdlib source in `stdlib/std/*.rv` is the authoritative signature list.
 ## std.io
 
 `print(x)`, `println(x)`, `read_line() -> Option[str]`, `input(prompt)`.
+`stdin_lines()` yields stdin a line at a time. The `Reader` and `Writer`
+traits cover files, stdin/stdout, sockets and buffers; `StringIO.new()` is an
+in-memory stream (`getvalue()` reads it back) and `BufReader.new(r)` adds
+`read_line()` and `lines()` to any `Reader`.
 The builtin `print(a, b, ...)` covers most output.
 
 ## std.fs
@@ -19,7 +23,11 @@ The builtin `print(a, b, ...)` covers most output.
 `read(path) -> Result[str, Error]`, `read_lines`, `write(path, text)`,
 `append`, `exists`, `is_file`, `is_dir`, `is_symlink`, `size`, `list_dir`,
 `walk`, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`,
-`copy`, plus path helpers `join`, `basename`, `dirname`.
+`copy`, plus path helpers `join`, `basename`, `dirname`. Also `copy_tree`,
+`remove_tree`, `move`, `write_atomic`, `which(name) -> Option[str]`,
+`metadata`, `set_permissions`, `symlink`, `read_link`, `glob`.
+`create(path)`, `open(path)` and `open_append(path)` return a `File`, whose
+`write(data)` gives `Result[int, Error]` with the bytes written.
 
 ## std.path
 
@@ -27,16 +35,26 @@ Path strings without touching the disk: `join`, `basename`, `dirname`,
 `stem`, `extension`, `with_extension`, `components`, `normalize`,
 `is_absolute`, `is_relative`.
 
+`Path` is pathlib's class: `Path("data") / "raw" / "a.csv"`, `name()`,
+`stem()`, `parent()`, `with_extension(ext)`, `Path.cwd()`, `Path.home()`, and
+the disk methods `exists()`, `is_file()`, `read_text()`, `write_text(s)`,
+`iterdir()`, `glob(pat)`, `rglob(pat)`, `mkdir(parents: true, exist_ok: true)`,
+`touch()`, `unlink()`, `rename(t)`, `resolve()`, `stat()`.
+
 ## std.env
 
 `args() -> list[str]`, `arg_at(i)`, `arg_count()`, `get_env(name)`,
 `get_env_or(name, default)`, `get(name) -> Option[str]`, `has_env(name)`, `os_name()`, `arch()`,
-`exit(code)`.
+`exit(code)`, `pid()`, `cpu_count()`, `hostname()`, `user()`.
+`load_dotenv(path = ".env", override = false)` reads a `.env` file into the
+environment.
 
 ## std.process
 
 `run(cmd, args) -> Result[Output, Error]` (`Output` has `code`, `stdout`,
-`stderr`), `run_with_input`, `start` for a `Child`.
+`stderr`, plus `success()` and `check()`), `run_with_input`, `start` for a
+`Child`. `Command.new(prog).args([...]).cwd(dir).env(k, v).timeout_ms(ms)`
+then `.run()` or `.start()`; `process.shell(line)` runs through the shell.
 
 ## std.time
 
@@ -106,7 +124,10 @@ Lazy adapters over an `Iterator[T]`: `from_list(xs)`, then `map`, `filter`,
 `take`, `skip`, `enumerate`, and consumers `collect`, `sum`, `product`,
 `count`, `fold`, `find`, `any`, `all`, `min`, `max`, `last`, `nth`,
 `for_each`, plus `zip`, `chain`, `take_while` and `flat_map`. List methods
-and comprehensions cover most uses.
+and comprehensions cover most uses. The adapters are methods on every
+iterator, generators and your own `Iterator` classes included:
+`gen().map(f).filter(p).to_list()`. `enumerate(it)` yields `Indexed` values
+with `index` and `value`.
 
 ## std.itertools and std.functools
 
@@ -188,6 +209,68 @@ Declare C functions in `extern "C" { ... }` and lay classes out with
 `assert_msg(cond, msg)`, `assert_some`, `assert_none`, `assert_ok`,
 `assert_err`. The built-in `assert cond, msg` statement needs no import.
 Tests are `fun test_*()` in `*_test.rv` files, run by `rvpm test [NAME]`.
+
+## std.csv
+
+`csv.parse(text)` (or `reader`) gives `Result[list[list[str]], Error]`,
+`parse_records(text)` rows keyed by the header, `DictReader(text).rows()`.
+`Writer()` and `DictWriter(fieldnames: [...])` collect rows with `writerow`,
+`writerows` and `writeheader`; `getvalue()` returns the text. Options:
+`delimiter`, `quotechar`, `lineterminator` (default `"\r\n"`), `quoting`
+(`csv.QUOTE_MINIMAL`, `QUOTE_ALL`, `QUOTE_NONNUMERIC`, `QUOTE_NONE`).
+
+## std.toml and std.ini
+
+`toml.parse(text)` (or `loads`) returns a `JsonValue` object tree,
+`toml.decode[T](text)` fills a `FromJson` class, `toml.stringify(doc)` writes
+TOML. `ini.parse(text)` returns a `ConfigParser`: `sections()`, `get(s, o)`,
+`getint`, `getfloat`, `getboolean` (all `Option`), `set`, `add_section`,
+`remove_option`; `str(cfg)` writes it back. `[DEFAULT]` options show in every
+section.
+
+## std.cli
+
+argparse: `p = cli.ArgumentParser(prog: "x", description: "...")`, then
+`p.add_argument("dir")`, `p.add_argument("-v", "--verbose", action: "store_true")`,
+`p.add_argument("-n", default: "1", type: "int", choices: [...], nargs: "+")`.
+`args = p.parse_args()` reads the process arguments (`--help` prints and
+exits); `args["dir"]`, `args.get_int("n")`, `args.flag("verbose")`.
+Subcommands come from `p.add_subparsers()`.
+
+## std.log
+
+`Logger.new(name)` or `Logger.from_env(name)` (`LOG_LEVEL`, `LOG_FORMAT=json`),
+with `debug`, `info`, `warn`, `error`, `critical`, `with_field(k, v)`,
+`with_level(Level.DEBUG)`, `with_format("%(levelname)s %(message)s")`.
+Handlers: `StreamHandler()`, `FileHandler(path: p)`,
+`FileHandler.rotating(p, max_bytes, backup_count)`, added with
+`with_handler(h)`. `basicConfig(...)` and `getLogger(name)` share a root logger.
+
+## std.collections
+
+`Counter.from_list(xs)` counts items (`get(x)`, `most_common(n)`, `total()`,
+`a + b`, `a - b`); `DefaultDict[K, V](() => default)` fills missing keys.
+`Deque` and `PriorityQueue` live here too.
+
+## std.glob, std.shutil and std.tempfile
+
+`glob.glob("src/**/*.rv") -> list[str]`. shutil: `copyfile`, `copy`,
+`copytree`, `rmtree`, `move`, `which`, `disk_usage`. tempfile: `gettempdir()`,
+`mkdtemp(prefix)`, `mkstemp(suffix, prefix, dir)`, `TemporaryDirectory.new()`
+(`name`, `cleanup()`), `NamedTemporaryFile.new()`.
+
+## std.crypto and std.secrets
+
+crypto: `sha256_hex`, `sha512`, `md5_hex`, `sha1_hex`, `hmac_sha256`, and
+friends. secrets: `token_hex(n)`, `token_urlsafe(n)`, `token_bytes(n)`,
+`randbelow(n)`, `choice(xs)`, `compare_digest(a, b)`.
+
+## std.textwrap, std.html and std.string
+
+textwrap: `wrap(text, width)`, `fill`, `shorten`, `dedent`, `indent`.
+html: `escape(s)`, `unescape(s)`. `std.string` has Python's constants
+(`ascii_letters`, `digits`, `punctuation`, `whitespace`, ...), and
+`s.casefold()` lowercases for caseless comparison.
 
 ## std.error (prelude)
 
