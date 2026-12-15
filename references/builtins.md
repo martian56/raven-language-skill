@@ -81,7 +81,7 @@ formats: `byte_len()`, `byte_at(i)` (an `int`), `byte_slice(a, b)`,
 `byte_index_of(p)`, `byte_last_index_of(p)`, `byte_find(p)`.
 
 `len()`, `is_empty()`, `split(sep)`, `split_whitespace()`, `lines()`,
-`strip()`, `trim_start()`, `trim_end()`, `upper()`, `lower()`,
+`strip()`, `trim_start()`, `trim_end()`, `upper()`, `lower()`, `casefold()`,
 `replace(a, b)`, `startswith(p)`, `endswith(p)`, `contains(p)`,
 `index_of(p)`, `last_index_of(p)`, `count(p)`, `slice(a, b)`, `repeat(n)`,
 `reverse()`, `join(parts)` (`", ".join(xs)`), `char_at(i)`, `byte_at(i)`,
