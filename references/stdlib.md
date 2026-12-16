@@ -1,4 +1,4 @@
-# Raven standard library (3.13)
+# Raven standard library (3.14)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -81,7 +81,10 @@ Lists, dicts (`str` or `int` keys), sets, tuples, `Option`, `Result`,
 `trunc`, `round`, `fabs`, `fmod`, `pi()`, `e()`, `tau()`, `min`, `max`,
 `clamp`, `abs`, `sign`, `gcd`, `lcm`, `pow_int`, `to_degrees`,
 `to_radians`, `is_nan`, `is_inf`, `is_finite`, `factorial`,
-`log_base(x, base)`, `isclose(a, b, rel_tol: ..., abs_tol: ...)`. `sqrt`, `floor`, `ceil`, `trunc`, and
+`log_base(x, base)`, `isclose(a, b, rel_tol: ..., abs_tol: ...)`,
+`comb(n, k)`, `perm(n, k)`, `isqrt`, `prod`, `prod_float`, `fsum` (exact
+float sums), `dist(p, q)`, `ldexp`, `expm1`, `log1p`, `copysign`,
+`nextafter`, and the constants `PI`, `E`, `TAU`, `INF`, `NAN`. `sqrt`, `floor`, `ceil`, `trunc`, and
 `fabs` compile to single instructions.
 
 ## std.random
@@ -158,12 +161,21 @@ the block.
 `connect(addr) -> Result[TcpStream, Error]`, `listen(addr) -> TcpListener`
 with `accept()`; a stream has `read()`, `read_all()`, `write(s)`, `close()`,
 and read/write timeouts. Also `dns_lookup`, `reachable`.
+`bind_udp(addr)` gives a `UdpSocket` (`send_to`, `recv_from(max)`, `connect`,
+`send`, `recv`); `connect_unix(path)` and `listen_unix(path)` are Unix domain
+sockets (Linux). `ip_address(s)` parses an `IpAddr` with `is_v4`, `is_v6`,
+`is_loopback`, `is_private` and `in_network("10.0.0.0/8")`.
 
 ## std.http
 
 Client: `get(url)`, `post(url, body)`, `put`, `patch`, `delete`, `head`,
 `request(...)`, `request_with_timeout`, each returning
-`Result[Response, Error]` with `status` and `body`.
+`Result[Response, Error]` with `status` and `body`. A response also has
+`is_success()`, `header(name)` (`Option`), `header_map()`, `text()`,
+`json()` (into a `FromJson` type), `json_value()` and `error_for_status()`.
+`request_with(method, url, body, headers_dict)`, `get_with(url, params,
+headers)` and `with_query(url, params)` take dicts; `request_ctx(ctx, ...)`
+stops when a `Context` is cancelled.
 
 Server: `Server.new()`, routes with `app.get("/path/:id", handler)`,
 `app.post`, `app.put`, `app.patch`, `app.delete`, `app.all`, then listen:
@@ -188,12 +200,20 @@ middleware and `cors(origin)` is one. `app.static(dir)` serves files, HEAD
 and OPTIONS are answered, an unknown method gets 405, and a panicking handler
 answers 500 instead of stopping the server.
 
+`Response.stream(content_type, f)` writes a chunked body from `f`,
+`Response.sse(f)` sends server-sent events, and `Response.file(path)` streams
+large files. `req.ctx()` is a `Context` cancelled when the client hangs up;
+`app.with_handler_timeout(seconds)` adds a deadline. Cancellation is
+cooperative: check the context. `app.websocket("/ws", f)` accepts
+WebSockets (see std.websocket).
+
 ## std.tls
 
 `connect(host_port, server_name) -> Result[TlsStream, Error]`,
 `connect_with(config, ...)`, `upgrade(tcp, server_name)` for STARTTLS,
 `config()` for a `TlsConfig`. `TlsStream` has `read`, `read_all`,
-`write`, `close`, and timeouts.
+`write`, `close`, and timeouts. Server side: `server_config(cert, key)`
+then `accept(tcp_stream, cfg)` for each connection.
 
 ## std.ffi
 
@@ -208,6 +228,11 @@ Declare C functions in `extern "C" { ... }` and lay classes out with
 `assert_eq_int`, `assert_eq_str`, `assert_eq_float(a, b, eps)`,
 `assert_msg(cond, msg)`, `assert_some`, `assert_none`, `assert_ok`,
 `assert_err`. The built-in `assert cond, msg` statement needs no import.
+Also `assert_panics(f, contains)`, `assert_approx(a, b)`,
+`assert_contains(s, part)`, `assert_in(x, xs)`. `skip(reason)` ends the
+test with exit code 77 and `rvpm test` reports it as skipped (a program run
+with `raven run` exits 77 too). `setup_each` and `teardown_each` functions
+in a test file run around every test.
 Tests are `fun test_*()` in `*_test.rv` files, run by `rvpm test [NAME]`.
 
 ## std.csv
@@ -250,7 +275,9 @@ Handlers: `StreamHandler()`, `FileHandler(path: p)`,
 
 `Counter.from_list(xs)` counts items (`get(x)`, `most_common(n)`, `total()`,
 `a + b`, `a - b`); `DefaultDict[K, V](() => default)` fills missing keys.
-`Deque` and `PriorityQueue` live here too.
+`Deque` and `PriorityQueue` live here too. `Deque.with_maxlen(n)` is
+bounded, with `rotate(n)` and `d[i]` indexing; `ChainMap.of([a, b])` layers
+dicts; `KeyedPriorityQueue.by_key(f)` orders items by a key.
 
 ## std.glob, std.shutil and std.tempfile
 
@@ -277,3 +304,60 @@ html: `escape(s)`, `unescape(s)`. `std.string` has Python's constants
 `Error` with `message()`, `kind()`, and `with_context(text)`; `error(msg)`, `error_kind(kind, msg)`,
 and the `Result` helpers `ok`, `err`, `is_ok`, `is_err`, `map_ok`,
 `map_err`, `unwrap_or`, `unwrap_or_else`.
+
+## std.websocket
+
+`connect(url)` and `connect_with(url, headers)` open a `ws://` or `wss://`
+client and return `Result[WebSocket, Error]`. A `WebSocket` has
+`send_text`, `send_binary`, `ping`, `recv() -> Result[Message, Error]`
+(`Message.Text(s)`, `Binary(s)`, `Close(code, reason)`), `recv_text()`,
+`close(code, reason)`, `close_now()` and `set_read_timeout_ms`; it works in a
+`with` block. Servers use `app.websocket(path, f)` from std.http.
+
+## std.xml
+
+`Element.parse(text)` (or `xml.parse`) gives the root `Element` with `tag`,
+`attrs`, `children`, `text` and `tail`. `find(path)`, `find_all(path)` and
+`find_text(path)` take ElementTree paths (`channel/item`, `//a`, `*`,
+`[@id]`); `attr(name)`, `get(name, default)`, `set`, `add(tag, text)`,
+`append`, `remove`, `walk(tag)`, `text_content()`, `to_string()`,
+`to_pretty()`. External entities are never loaded.
+
+## std.archive
+
+`ZipReader.open(path)` (`names()`, `read(name)`, `extract_all(dest)`),
+`ZipWriter.new()` (`add_file(name, data)`, `add_dir`, `save(path)`),
+`TarReader` and `TarWriter` likewise, plus `make_archive(base, format,
+root)` and `unpack_archive(path, dest)`. Extraction refuses paths that
+escape the destination.
+
+## std.mail and std.mimetypes
+
+`Message.new().from_addr(a).to(b).subject(s).text(body).html(body)`, with
+`cc`, `bcc`, `reply_to`, `attach(name, data)` and `header`; `to_string()`
+gives the RFC 5322 text. `SmtpClient.connect_starttls(addr, server_name)`
+then `login`, `send(msg)`, `quit()`. `parseaddr` and `formataddr` split and
+join `Name <addr>`.
+`mimetypes.guess_type(path) -> Option[str]`, `guess_extension(mime)`,
+`add_type(mime, ext)`, `is_text(mime)`.
+
+## Numbers: std.statistics, std.bigint, std.decimal, std.fractions
+
+`statistics`: `mean`, `fmean`, `median`, `median_low`, `median_high`,
+`mode`, `multimode`, `geometric_mean`, `harmonic_mean`, `variance`,
+`stdev`, `pvariance`, `pstdev`, `quantiles(xs, n)`, plus correlation and
+linear regression; too little data panics.
+`BigInt.from_int(x)` or `big(x)`, `BigInt.parse(s, radix)`, operators
+`+ - * div % << >>` and comparisons, `pow`, `modpow`, `gcd`, `isqrt`,
+`factorial(n)`.
+`Decimal.parse(s)` / `Decimal.of(s)`, exact `+ - *`, `/` rounded to 28
+digits, `round(places, Decimal.HALF_EVEN)`, `quantize`.
+`Fraction.new(n, d)`, `Fraction.parse("3/4")`, `limit_denominator(max)`.
+
+## std.heapq, std.bisect and std.unicodedata
+
+`heapq`: `heappush(h, x)`, `heappop(h) -> Option[T]`, `heapify`,
+`nsmallest`, `nlargest`, `merge(lists)`.
+`bisect`: `bisect_left(xs, x)`, `bisect_right`, `insort(xs, x)`, and `_by`
+forms taking a key.
+`unicodedata.normalize("NFC", s)` and `is_normalized(form, s)`.

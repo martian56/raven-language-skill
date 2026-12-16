@@ -1,4 +1,4 @@
-# Raven built-ins and core methods (3.12)
+# Raven built-ins and core methods (3.14)
 
 Everything on this page is in scope with no import.
 
@@ -91,7 +91,14 @@ formats: `byte_len()`, `byte_at(i)` (an `int`), `byte_slice(a, b)`,
 `rsplit(sep, maxsplit)` (Python's maxsplit: `"a.b.c".rsplit(".", 1)` is
 `["a.b", "c"]`), `splitlines()`, `zfill(n)`, `center(w)`, `strip(chars)`, `strip_prefix(p)` and `strip_suffix(p)` (`Option`),
 `remove_prefix(p)`, `remove_suffix(p)`, `capitalize()`, `title()`,
-`char_count()`, `is_digit()`, `is_alpha()`, `is_alnum()`, `is_ascii()`.
+`char_count()`, `is_digit()`, `is_alpha()`, `is_alnum()`, `isspace()`,
+`is_ascii()`, `is_ascii_digit()`, `is_ascii_alpha()`.
+
+Since 3.14 the classifiers and `strip`/`trim`/`trim_start`/`trim_end`
+follow Unicode: `"é".is_alpha()` and `"½".is_digit()` are true, and U+00A0
+is stripped as whitespace. `parse_int` and `parse_float` trim the same way.
+Code that parses a protocol or file format should use the `is_ascii_*`
+methods, byte checks, or `strip(chars)` with an explicit ASCII set.
 
 ## dict[K, V] and set[T] methods
 
