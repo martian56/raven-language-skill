@@ -1,4 +1,4 @@
-# Raven standard library (3.14)
+# Raven standard library (3.15)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -75,6 +75,9 @@ Lists, dicts (`str` or `int` keys), sets, tuples, `Option`, `Result`,
 `char`, `Uuid`, `Url`, `DateTime`, `Duration` and `Error` convert too.
 
 ## std.math
+
+After `import std.math` call `math.sqrt(x)`; `from std.math import sqrt`
+brings a name in bare.
 
 `sqrt`, `pow`, `exp`, `ln`, `log`, `log2`, `log10`, `sin`, `cos`, `tan`,
 `asin`, `acos`, `atan`, `atan2`, `hypot`, `cbrt`, `floor`, `ceil`,
@@ -187,7 +190,9 @@ Server: `Server.new()`, routes with `app.get("/path/:id", handler)`,
 All three block while serving and return `Result[Listening, Error]`, so a
 failed bind is an error: `app.listen(8080)?` in `main`, or `match`. Port `0`
 picks a free port; `app.wait_listening()` from another goroutine reports it.
-`shutdown()` stops the server and `listen` returns.
+`shutdown()` stops the server and `listen` returns. `app.listen_tls(port, cfg)`
+(and `listen_tls_on`, `listen_tls_addr`) serves HTTPS with a
+`TlsServerConfig` from `tls.server_config(cert, key)`.
 
 A handler is `fun(req: Request) -> Response`; `app.handle(f)` adapts one that
 returns `Result[Response, Error]`. Build responses with `Response.text(s)`,
@@ -204,7 +209,10 @@ answers 500 instead of stopping the server.
 `Response.sse(f)` sends server-sent events, and `Response.file(path)` streams
 large files. `req.ctx()` is a `Context` cancelled when the client hangs up;
 `app.with_handler_timeout(seconds)` adds a deadline. Cancellation is
-cooperative: check the context. `app.websocket("/ws", f)` accepts
+cooperative: check the context. Streaming uploads: `app.post_stream(path, f)`,
+`put_stream`, or `route_stream(method, path, max_bytes, f)` skip buffering
+the body; the handler reads it with `req.body_reader()` (`read(n)`,
+`read_all()`, `bytes_read()`), and a body over the limit is refused. `app.websocket("/ws", f)` accepts
 WebSockets (see std.websocket).
 
 ## std.tls
@@ -214,13 +222,17 @@ WebSockets (see std.websocket).
 `config()` for a `TlsConfig`. `TlsStream` has `read`, `read_all`,
 `write`, `close`, and timeouts. Server side: `server_config(cert, key)`
 then `accept(tcp_stream, cfg)` for each connection.
+`self_signed(names, cert_path, key_path)` writes a certificate for tests.
+`TcpStream.read_ctx(ctx, max)` and `TlsStream.read_ctx` return once the
+context is cancelled.
 
 ## std.ffi
 
 `alloc[T](n) -> CPtr[T]`, `free`, `load(p)`, `store(p, v)`, `offset(p, i)`,
 `null_ptr`, `is_null`, `to_cstr(s)`, `from_cstr(p)`, `free_cstr`.
 Declare C functions in `extern "C" { ... }` and lay classes out with
-`@repr(C)`.
+`@repr(C)`. `ffi.keep(value)` keeps a value alive while C code holds it
+(a stored callback); `ffi.release(value)` undoes one `keep`.
 
 ## std.test
 
