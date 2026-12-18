@@ -1,4 +1,4 @@
-# Raven standard library (3.15)
+# Raven standard library (3.16)
 
 Every module is bundled into the compiler. Import functions by name with
 `from std.fs import read, write`, or import the module and call through it
@@ -55,6 +55,8 @@ environment.
 `stderr`, plus `success()` and `check()`), `run_with_input`, `start` for a
 `Child`. `Command.new(prog).args([...]).cwd(dir).env(k, v).timeout_ms(ms)`
 then `.run()` or `.start()`; `process.shell(line)` runs through the shell.
+A `Child` reads its output as it arrives with `read_line()` (`Option[str]`)
+or `lines()`; both block until a line or the end.
 
 ## std.time
 
@@ -73,9 +75,13 @@ so a `match` on numbers needs both arms (or read with `as_int()` /
 `@derive(ToJson, FromJson)` on a class, `x.to_json()` and `T.from_json(v)`.
 Lists, dicts (`str` or `int` keys), sets, tuples, `Option`, `Result`,
 `char`, `Uuid`, `Url`, `DateTime`, `Duration` and `Error` convert too.
+`stringify` writes a whole-number float as `2.0` (since 3.16), so a float
+stays a float after a round trip; an `int` still writes as `2`.
 
 ## std.math
 
+`floor`, `ceil` and `trunc` return `int` (since 3.16). `erf`, `erfc`, `gamma`,
+`lgamma`, `isqrt`, `comb`, `perm`, `prod`, `fsum`, `dist` and `isclose` follow Python.
 After `import std.math` call `math.sqrt(x)`; `from std.math import sqrt`
 brings a name in bare.
 
@@ -94,7 +100,18 @@ float sums), `dist(p, q)`, `ldexp`, `expm1`, `log1p`, `copysign`,
 
 `Rng.new(seed)` or `Rng.from_entropy()`, then `next_int()`, `next_float()`,
 `next_bool()`, `gen_range(a, b)`, `gen_range_float(a, b)`, `shuffle(xs)`,
-`choice(xs)`, `sample(xs, k)`, `weighted_choice(xs, weights)`.
+`choice(xs)`, `sample(xs, k)`, `weighted_choice(xs, weights)`. Module functions
+use a shared generator, as Python's do: `random.seed(n)`, `random.random()`,
+`randint(a, b)` (inclusive), `randrange`, `uniform`, `choice(xs)`,
+`choices(xs, weights, k)`, `shuffle(xs)`, `sample(xs, k)`, `gauss(mu, sigma)`,
+`expovariate`, `triangular`, `getrandbits(k)`.
+
+## std.shlex and std.template
+
+`shlex.quote(s)`, `shlex.join(args)`, `shlex.split(line) -> Result[list[str], Error]`.
+`Template("hi $who").substitute({"who": "you"})` returns `Result[str, Error]`
+(an unknown name is an error); `safe_substitute` leaves unknown placeholders
+as written. `$$` is a literal `$`.
 
 ## std.fmt
 
@@ -109,6 +126,17 @@ Interpolation format specs (`"${x:.2}"`) cover most formatting.
 `re.find(s)`, `re.find_all(s)`, `re.replace_all(s, with)`, `re.captures(s)`,
 `re.split(s)`, `re.find_span(s)` and `re.find_all_spans(s)` (character offsets),
 `re.named_captures(s)`, `re.capture_names()`.
+
+Python's `re` API works too, as module functions or `Regex` methods:
+`search(pattern, text)`, `match_start` (Python's `match`), `fullmatch`
+(each `Option[Match]`), `findall`, `finditer`, `sub(pattern, repl, text)`
+(with `\1` and `\g<name>` in `repl`), `subn`, `sub_with(pattern, f, text)`,
+`split(pattern, text, maxsplit)` and `escape(s)`. Flags: `IGNORECASE` (`I`),
+`MULTILINE` (`M`), `DOTALL` (`S`), `VERBOSE` (`X`), passed as `flags:`. A `Match`
+has `group(i)`, `named(name)`, `groups()`, `groupdict()`, `start(i)`, `end(i)`
+and `span(i)`. There are no raw strings, so double backslashes:
+`search("(\\d+)-(\\d+)", s)`. The engine is RE2-style: no backreferences
+in patterns and no lookaround.
 
 ## std.encoding
 
@@ -132,8 +160,10 @@ Lazy adapters over an `Iterator[T]`: `from_list(xs)`, then `map`, `filter`,
 `for_each`, plus `zip`, `chain`, `take_while` and `flat_map`. List methods
 and comprehensions cover most uses. The adapters are methods on every
 iterator, generators and your own `Iterator` classes included:
-`gen().map(f).filter(p).to_list()`. `enumerate(it)` yields `Indexed` values
-with `index` and `value`.
+`gen().map(f).filter(p).to_list()`. The method `it.enumerate()` yields
+`Indexed` values with `index` and `value`; the builtin `enumerate(it)` yields
+`(int, T)` tuples, so `for i, x in enumerate(it)` works. List iterators and
+every adapter can be passed and returned as `Iterator[T]`.
 
 ## std.itertools and std.functools
 
@@ -201,7 +231,9 @@ returns `Result[Response, Error]`. Build responses with `Response.text(s)`,
 Read requests with `req.param("id")`, `req.query_value("q")`,
 `req.header(name)`, `req.json[T]()`, `req.form()`, `req.ip`. Routers group
 routes under a prefix with `app.mount(prefix, router)`; `app.use(mw)` adds
-middleware and `cors(origin)` is one. `app.static(dir)` serves files, HEAD
+middleware and `cors(origin)` is one. `app.static(dir)` serves files but not
+dotfiles or dot directories (`/.env`, `/.git`); `static_with(..., dotfiles: true)`
+serves them. HEAD
 and OPTIONS are answered, an unknown method gets 405, and a panicking handler
 answers 500 instead of stopping the server.
 
@@ -263,7 +295,9 @@ Tests are `fun test_*()` in `*_test.rv` files, run by `rvpm test [NAME]`.
 TOML. `ini.parse(text)` returns a `ConfigParser`: `sections()`, `get(s, o)`,
 `getint`, `getfloat`, `getboolean` (all `Option`), `set`, `add_section`,
 `remove_option`; `str(cfg)` writes it back. `[DEFAULT]` options show in every
-section.
+section. Duplicate sections or options and lines without `=` are errors;
+`strict: false` and `allow_no_value: true` relax that. `std.toml` and
+`std.xml` reject invalid documents and nesting deeper than 256 levels.
 
 ## std.cli
 
@@ -282,6 +316,9 @@ with `debug`, `info`, `warn`, `error`, `critical`, `with_field(k, v)`,
 Handlers: `StreamHandler()`, `FileHandler(path: p)`,
 `FileHandler.rotating(p, max_bytes, backup_count)`, added with
 `with_handler(h)`. `basicConfig(...)` and `getLogger(name)` share a root logger.
+`get_logger(name)` returns one logger per name that follows the root, so a
+later `basicConfig` applies to it; its records also reach the root's
+handlers unless `propagate = false`.
 
 ## std.collections
 

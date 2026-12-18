@@ -1,4 +1,4 @@
-# Raven built-ins and core methods (3.15)
+# Raven built-ins and core methods (3.16)
 
 Everything on this page is in scope with no import.
 
@@ -9,15 +9,15 @@ Everything on this page is in scope with no import.
 | `print(a, b, ...)` | print values separated by spaces, then a newline |
 | `len(x)` | length of a `str` (characters), list, dict, or set |
 | `range(n)`, `range(a, b)`, `range(a, b, step)` | the ints `0..n`, `a..b`, stepped |
-| `sum(xs)`, `sum(xs, start)`, `min(xs)`, `max(xs)` | over a list (`min`/`max` panic on an empty list); `min(a, b, c)` and `key:` work too |
-| `sorted(xs)`, `sorted(xs, key: f, reverse: true)`, `reversed(xs)` | new lists |
+| `sum(xs)`, `sum(xs, start)`, `min(xs)`, `max(xs)` | over a list, dict (its keys), set, string or generator (`min`/`max` panic when empty); `min(a, b, c)` and `key:` work too |
+| `sorted(xs)`, `sorted(xs, key: f, reverse: true)`, `reversed(xs)` | new lists; the argument can be any iterable, so `sorted(d)` sorts a dict's keys |
 | `list(x)` | a copy of a list, or a string's characters |
-| `enumerate(xs)`, `enumerate(xs, start)`, `zip(a, b)` | lists of `(index, item)` and `(a, b)` tuples |
+| `enumerate(xs)`, `enumerate(xs, start)`, `zip(a, b)` | lists of `(index, item)` and `(a, b)` tuples; on an `Iterator[T]`, `enumerate(it)` yields `(int, T)` tuples (`it.enumerate()` still yields `Indexed`) |
 | `str(x)`, `int(x)`, `float(x)` | conversions; `int("42")` parses and panics on bad input |
 | `abs(x)`, `round(x)`, `round(x, n)` | numbers; int `abs` panics on overflow, `round` sends halves to the even neighbor |
-| `any(xs)`, `all(xs)`, `map(f, xs)`, `filter(f, xs)` | as in Python, returning lists |
+| `any(xs)`, `all(xs)`, `map(f, xs)`, `filter(f, xs)` | as in Python, returning lists; a builtin is a value, so `map(int, parts)` and `sorted(xs, key: len)` work |
 | `ord(c)`, `chr(n)`, `divmod(a, b)`, `pow(a, b)` | codepoints and integer helpers |
-| `bool(x)`, `hash(x)`, `repr(x)`, `input(prompt)` | conversions, hashing, debug text, a line from stdin |
+| `bool(x)`, `hash(x)`, `repr(x)`, `input(prompt)` | conversions, hashing, debug text (`repr("a\"b")` quotes and escapes as Python does, and so does printing a string inside a list, dict, tuple or `Option`), a line from stdin |
 | `dict(...)`, `set(xs)` | build a dict or a set |
 | `panic(msg)` | stop the program with a message |
 | `assert cond` / `assert cond, msg` | statement; fails with the condition's text or `msg` |
@@ -47,12 +47,14 @@ their shortest form (`0.1`, `5.0`, `1e+300`).
 - `x in xs`, `x not in xs` for lists, sets, dict keys, and substrings.
 - `xs[i]`, `xs[-1]`, `xs[a..b]`, `xs[a..]`, `xs[..b]`, `xs[a..=b]`; negative
   bounds count from the end. Stepped slices use Python's form: `xs[::2]`,
-  `xs[::-1]`, `xs[a:b:k]`. `xs[a..b] = ys` replaces a range. Indexing and
+  `xs[::-1]`, `xs[a:b:k]`, and plain `xs[a:b]`, `xs[a:]`, `xs[:b]`. `xs[a..b] = ys` replaces a range. Indexing and
   slicing a `str` count characters.
-- `d[k]` reads (panics when missing), `d[k] = v`, `d[k] += 1`.
+- `d[k]` reads (panics when missing), `d[k] = v`, `d[k] += 1`, `del d[k]`;
+  `del xs[i]` removes a list item.
+- Tuples index and iterate: `t[0]`, `len(t)`, `x in t`, `for x in t`.
 - `list + list`, `list * n`, `str + str`, `str * n`.
 - `for x in xs`, `for k in d` (keys), `for k, v in d.items()`, `for c in s`
-  (characters), `for i, x in enumerate(xs)`, `for i in 0..n`,
+  (characters), `for i, x in enumerate(xs)`, `for a, b in rows` (unpacks each list), `for i in 0..n`,
   `for i in (0..n).step(2)`. `for` and `while` take an `else` block.
 
 ## list[T] methods
