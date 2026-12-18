@@ -1,4 +1,4 @@
-# Raven grammar notes (3.12)
+# Raven grammar notes (3.16)
 
 Read this when something parses surprisingly. The full reference is
 `docs/guide/language-reference.md` in the Raven repo.
@@ -89,6 +89,9 @@ match v { case P { } case Q if guard { } case _ { } }
 if let Some(x) = opt { }          while let Some(x) = next() { }
 let Some(x) = opt else { return }
 let (a, b) = pair                 a, b = b, a            let first, *rest = xs
+let a, b = s.split("-")           for a, b in rows { }   (list unpacking; a length
+                                                           mismatch stops the program)
+del xs[i]                         del d[k]
 x = y = 0                         if 0 < x < 10 { }      if (n := next()) > 0 { }
 x op= v                           for + - * / % & | ^ << >>
 defer expr                        runs when the function returns
@@ -121,10 +124,19 @@ checked for exhaustiveness, including through nested patterns.
   `set()`, `(a, b)` tuple, `()` unit; comprehensions
   `[e for x in xs if c]`, `{e for ...}`, `{k: v for ...}`, with any number
   of `for` and `if` clauses; `sum(x for x in xs)` runs without a list.
-- Indexing and slicing: `xs[i]`, `xs[-1]`, `xs[a..b]`, `xs[a..]`, `xs[..b]`,
-  `xs[a..=b]`, `d[k]`.
-- `t.0` reads a tuple item; `?` propagates `Err`/`None` (in `main` it stops
+- Indexing and slicing: `xs[i]`, `xs[-1]`, `xs[a:b]`, `xs[a:]`, `xs[:b]`,
+  `xs[a:b:k]`, `xs[a..b]`, `xs[a..]`, `xs[..b]`, `xs[a..=b]`, `d[k]`.
+- `t.0` or `t[0]` reads a tuple item; `?` propagates `Err`/`None` (in `main` it stops
   the program with the error).
+
+## Special methods
+
+A class can define `__str__`, `__repr__`, `__eq__`, `__hash__`, `__lt__`,
+`__le__`, `__gt__`, `__ge__`, `__add__`, `__sub__`, `__mul__`, `__truediv__`,
+`__mod__`, `__neg__`, `__len__`, `__iter__`, `__contains__`, `__getitem__`,
+`__setitem__`, `__call__`, `__enter__` and `__exit__`; `print`, `==`,
+operators, `len`, `for`, `in` and `with` call them. Any other dunder name
+(`__ne__`, `__del__`, `__format__`) is a compile error.
 
 ## Types
 
@@ -135,7 +147,7 @@ object, also spelled `dyn Trait`), and C types for FFI (`CInt`, `CLong`,
 `CDouble`, `CStr`, `CPtr[T]`, ...). There are no implicit conversions;
 use `as` or `int()`/`float()`/`str()`.
 
-## Not in 3.12
+## Not in 3.16
 
 Sized integers (`i32`, `u8`) and overflow checks, `from x import *`,
 multiple inheritance, value (inline) classes, unwinding exceptions (`try`
